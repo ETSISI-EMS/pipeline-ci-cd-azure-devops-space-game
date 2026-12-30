@@ -1,0 +1,129 @@
+# Pipeline de CI/CD de Space Game (equivalente en YAML al que se crea con el editor clásico).
+#
+# Antes de ejecutarlo:
+#   1. Crear una service connection de Azure llamada como azureServiceConnection.
+#   2. Cambiar websiteName por un nombre único en Azure.
+
+trigger:
+  branches:
+    include:
+    - main
+
+pr: none
+
+variables:
+  buildConfiguration: Release
+  azureServiceConnection: azure-spacegame
+  resourceGroupName: Space_Game_DevOps_RG
+  location: westeurope
+  websiteName: webspacegamewebapp-CAMBIAR
+  hostingPlan: webspacegameplan
+
+stages:
+- stage: Build
+  displayName: CI
+  jobs:
+  - job: Build
+    displayName: Compilar, probar y publicar
+    pool:
+      vmImage: windows-2025
+    steps:
+    - task: UseNode@1
+      displayName: Usar Node.js 24
+      inputs:
+        version: 24.x
+
+    - task: Npm@1
+      displayName: npm ci
+      inputs:
+        command: ci
+
+    - task: CmdLine@2
+      displayName: Compilar Sass
+      inputs:
+        script: npm run sass
+
+    - task: gulp@1
+      displayName: Minificar con gulp
+      inputs:
+        gulpFile: gulpfile.js
+
+    - task: CmdLine@2
+      displayName: Escribir la información de compilación
+      inputs:
+        script: echo $(Build.DefinitionName), $(Build.BuildId), $(Build.BuildNumber) > buildinfo.txt
+        workingDirectory: Tailspin.SpaceGame.Web/wwwroot
+
+    - task: DotNetCoreCLI@2
+      displayName: Restore
+      inputs:
+        command: restore
+        projects: '**/*.csproj'
+
+    - task: DotNetCoreCLI@2
+      displayName: Build
+      inputs:
+        command: build
+        projects: '**/*.csproj'
+        arguments: --configuration $(buildConfiguration) --no-restore
+
+    - task: DotNetCoreCLI@2
+      displayName: Test
+      inputs:
+        command: test
+        projects: '**/*[Tt]ests/*.csproj'
+        arguments: --configuration $(buildConfiguration) --no-build
+
+    - task: DotNetCoreCLI@2
+      displayName: Publish
+      inputs:
+        command: publish
+        publishWebProjects: true
+        arguments: --configuration $(buildConfiguration) --no-build --output $(Build.ArtifactStagingDirectory)
+        zipAfterPublish: true
+
+    - task: CopyFiles@2
+      displayName: Copiar azuredeploy.json
+      inputs:
+        contents: azuredeploy.json
+        targetFolder: $(Build.ArtifactStagingDirectory)
+
+    - publish: $(Build.ArtifactStagingDirectory)
+      displayName: Publicar el artefacto drop
+      artifact: drop
+
+- stage: Prod
+  displayName: CD
+  dependsOn: Build
+  condition: and(succeeded(), eq(variables['Build.SourceBranch'], 'refs/heads/main'))
+  jobs:
+  - deployment: Deploy
+    displayName: Desplegar en producción
+    environment: Prod
+    pool:
+      vmImage: windows-2025
+    strategy:
+      runOnce:
+        deploy:
+          steps:
+          - task: AzureResourceManagerTemplateDeployment@3
+            displayName: Aprovisionar la infraestructura
+            inputs:
+              deploymentScope: Resource Group
+              azureResourceManagerConnection: $(azureServiceConnection)
+              action: Create Or Update Resource Group
+              resourceGroupName: $(resourceGroupName)
+              location: $(location)
+              templateLocation: Linked artifact
+              csmFile: $(Pipeline.Workspace)/drop/azuredeploy.json
+              overrideParameters: -webAppName "$(websiteName)" -hostingPlanName "$(hostingPlan)"
+              deploymentMode: Incremental
+
+          - task: AzureRmWebAppDeployment@5
+            displayName: Desplegar la aplicación
+            inputs:
+              ConnectionType: AzureRM
+              azureSubscription: $(azureServiceConnection)
+              appType: webApp
+              WebAppName: $(websiteName)
+              packageForLinux: $(Pipeline.Workspace)/drop/*.zip
