@@ -25,7 +25,6 @@ bld/
 [Bb]in/
 [Oo]bj/
 [Ll]og/
-[Dd]ocs/
 
 # Visual Studio 2015/2017 cache/options directory
 .vs/
@@ -339,6 +338,6 @@ ASALocalRun/
 # Generado por el pipeline
 Tailspin.SpaceGame.Web/wwwroot/buildinfo.txt
 
-# Temporales de la guía
-docs/guia/_tmp/
+# Guías en Word y PDF: se regeneran con docs/guia/generar.py
+docs/salida/
 ~$*

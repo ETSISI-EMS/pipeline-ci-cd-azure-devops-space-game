@@ -1,0 +1,19 @@
+{
+  "comun": {
+    "curso": "Curso 2026-2027",
+    "repo_url": "https://github.com/ETSISI-EMS/pipeline-ci-cd-azure-devops-space-game"
+  },
+  "ems": {
+    "siglas": "EMS",
+    "asignatura": "Evolución y Mantenimiento del Software",
+    "titulo": "Lab 1.4.1: CI & CD con Azure DevOps",
+    "fichero": "EMS - Lab 1.4.1 CI CD Azure DevOps"
+  },
+  "iss": {
+    "siglas": "ISS",
+    "asignatura": "ISS",
+    "titulo": "Lab 1.2: CI & CD con Azure DevOps",
+    "autor": "Jessica Díaz Fernández",
+    "fichero": "ISS - Lab 1.2 CI CD Azure DevOps"
+  }
+}
